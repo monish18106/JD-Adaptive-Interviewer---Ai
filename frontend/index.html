@@ -83,6 +83,7 @@
                 <div class="user-avatar" id="userAvatar">S</div>
             </header>
 
+            
             <!-- Overview -->
             <div id="overviewPage" class="page">
                 <h2>Welcome, <span id="studentName">Student</span>!</h2>
@@ -114,7 +115,18 @@
                         Start Preparing
                     </button>
                 </div>
+
+                <!-- Active Interviews -->
+                <div class="dashboard-list-section">
+                    <h2>Active Interviews</h2>
+                    <p>Continue an interview or close an unfinished session.</p>
+
+                    <div id="activeInterviewsContainer">
+                        <p class="loading-message">Loading active interviews...</p>
+                    </div>
+                </div>
             </div>
+
 
             <!-- Interview Setup and Session -->
             <div id="interviewPage" class="page hidden">
@@ -217,11 +229,17 @@
                 </div>
             </div>
 
+            
             <!-- History -->
             <div id="historyPage" class="page hidden">
                 <h2>Interview History</h2>
-                <p>Your previous interviews will appear here.</p>
+                <p>View your completed and closed interviews.</p>
+
+                <div id="historyInterviewsContainer">
+                    <p class="loading-message">Loading interview history...</p>
+                </div>
             </div>
+
 
             <!-- Profile -->
             <div id="profilePage" class="page hidden">

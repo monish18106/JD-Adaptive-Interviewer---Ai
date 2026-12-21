@@ -79,6 +79,63 @@ def generate_transition(
     return fallback
 
 
+def get_interview_questions(
+    db: Session,
+    interview_id: int
+):
+    return (
+        db.query(Question)
+        .filter(
+            Question.interview_id == interview_id
+        )
+        .order_by(Question.question_number.asc())
+        .all()
+    )
+
+
+def get_answered_question_ids(
+    db: Session,
+    interview_id: int
+) -> set[int]:
+
+    answers = (
+        db.query(Answer.question_id)
+        .join(
+            Question,
+            Answer.question_id == Question.question_id
+        )
+        .filter(
+            Question.interview_id == interview_id
+        )
+        .all()
+    )
+
+    return {
+        answer.question_id
+        for answer in answers
+    }
+
+
+def build_completed_result(
+    interview_id: int,
+    answered_count: int,
+    total_questions: int
+) -> dict:
+
+    return {
+        "interview_id": interview_id,
+        "status": "completed",
+        "answered_count": answered_count,
+        "total_questions": total_questions,
+        "progress": 100,
+        "interviewer_message": (
+            f"You have completed all {total_questions} "
+            "interview questions."
+        ),
+        "current_question": None
+    }
+
+
 def process_interview_turn(
     state: InterviewState
 ) -> InterviewState:
@@ -87,6 +144,9 @@ def process_interview_turn(
     interview_id = state["interview_id"]
     user_id = state["user_id"]
     action = state["action"]
+
+    if action not in ("start", "submit", "close"):
+        raise ValueError("Unsupported interview action")
 
     interview = (
         db.query(Interview)
@@ -100,35 +160,99 @@ def process_interview_turn(
     if interview is None:
         raise LookupError("Interview not found")
 
-    questions = (
-        db.query(Question)
-        .filter(
-            Question.interview_id == interview_id
-        )
-        .order_by(Question.question_number.asc())
-        .all()
+    questions = get_interview_questions(
+        db,
+        interview_id
     )
 
-    if len(questions) != 15:
+    total_questions = len(questions)
+
+    if total_questions == 0:
         raise ValueError(
-            "This interview must contain exactly 15 questions"
+            "This interview does not contain any questions"
         )
 
-    answers = (
-        db.query(Answer)
-        .join(
-            Question,
-            Answer.question_id == Question.question_id
-        )
-        .filter(
-            Question.interview_id == interview_id
-        )
-        .all()
+    answered_question_ids = get_answered_question_ids(
+        db,
+        interview_id
     )
 
-    answered_question_ids = {
-        answer.question_id for answer in answers
-    }
+    answered_count = len(answered_question_ids)
+
+    # Completed interviews are immutable.
+    if interview.status == "completed":
+
+        if answered_count != total_questions:
+            raise ValueError(
+                "Interview status is completed, but its answer "
+                "records are incomplete. Manual data verification is required."
+            )
+
+        if action == "close":
+            raise ValueError(
+                "A completed interview cannot be closed"
+            )
+
+        state["result"] = build_completed_result(
+            interview_id,
+            answered_count,
+            total_questions
+        )
+
+        return state
+
+    # Closed interviews cannot be resumed or modified.
+    if interview.status == "closed":
+
+        if action != "close":
+            raise ValueError(
+                "This interview is closed and cannot be resumed"
+            )
+
+        state["result"] = {
+            "interview_id": interview_id,
+            "status": "closed",
+            "answered_count": answered_count,
+            "total_questions": total_questions,
+            "progress": round(
+                (answered_count / total_questions) * 100,
+                2
+            ),
+            "interviewer_message": "This interview is already closed.",
+            "current_question": None
+        }
+
+        return state
+
+    # Close an unfinished interview.
+    # Existing answers are preserved.
+    if action == "close":
+
+        if interview.status not in ("pending", "in_progress"):
+            raise ValueError(
+                f"Cannot close an interview with status: {interview.status}"
+            )
+
+        interview.status = "closed"
+        db.commit()
+
+        state["result"] = {
+            "interview_id": interview_id,
+            "status": "closed",
+            "answered_count": answered_count,
+            "total_questions": total_questions,
+            "progress": round(
+                (answered_count / total_questions) * 100,
+                2
+            ),
+            "interviewer_message": (
+                "The interview has been closed. "
+                "Your submitted answers have been saved."
+            ),
+            "current_question": None
+        }
+
+        return state
 
     # Find the first unanswered question.
     next_question = next(
@@ -140,11 +264,18 @@ def process_interview_turn(
         None
     )
 
-    # Process a submitted answer.
+    # Submit a candidate answer.
     if action == "submit":
 
+        if interview.status not in ("pending", "in_progress"):
+            raise ValueError(
+                "This interview does not accept additional answers"
+            )
+
         if next_question is None:
-            raise ValueError("This interview is already completed")
+            raise ValueError(
+                "This interview is already completed"
+            )
 
         submitted_question_id = state.get("question_id")
         answer_text = (state.get("answer_text") or "").strip()
@@ -166,13 +297,18 @@ def process_interview_turn(
             db.add(answer)
             db.flush()
             db.commit()
+
         except Exception:
             db.rollback()
             raise
 
-        answered_question_ids.add(next_question.question_id)
+        answered_question_ids.add(
+            next_question.question_id
+        )
 
-        # Find the next unanswered question after saving.
+        answered_count = len(answered_question_ids)
+
+        # Find the next unanswered question.
         next_question = next(
             (
                 question
@@ -182,29 +318,24 @@ def process_interview_turn(
             None
         )
 
-    # Update interview status.
+    # Complete when every question has an answer.
     if next_question is None:
+
         interview.status = "completed"
         db.commit()
 
-        state["result"] = {
-            "interview_id": interview_id,
-            "status": "completed",
-            "answered_count": len(answered_question_ids),
-            "total_questions": 15,
-            "progress": 100,
-            "interviewer_message": (
-                "You have completed all 15 interview questions."
-            ),
-            "current_question": None
-        }
+        state["result"] = build_completed_result(
+            interview_id,
+            answered_count,
+            total_questions
+        )
 
         return state
 
+    # Start or resume an unfinished interview.
     interview.status = "in_progress"
     db.commit()
 
-    # Generate a transition, not a replacement question.
     transition = generate_transition(
         job_role=interview.job_role or "the selected job role",
         question_number=next_question.question_number,
@@ -212,14 +343,17 @@ def process_interview_turn(
         action=action
     )
 
-    answered_count = len(answered_question_ids)
+    progress = round(
+        (answered_count / total_questions) * 100,
+        2
+    )
 
     state["result"] = {
         "interview_id": interview_id,
         "status": "in_progress",
         "answered_count": answered_count,
-        "total_questions": 15,
-        "progress": round((answered_count / 15) * 100, 2),
+        "total_questions": total_questions,
+        "progress": progress,
         "interviewer_message": transition,
         "current_question": {
             "question_id": next_question.question_id,
@@ -242,8 +376,15 @@ def build_interview_graph():
         process_interview_turn
     )
 
-    workflow.add_edge(START, "process_interview_turn")
-    workflow.add_edge("process_interview_turn", END)
+    workflow.add_edge(
+        START,
+        "process_interview_turn"
+    )
+
+    workflow.add_edge(
+        "process_interview_turn",
+        END
+    )
 
     return workflow.compile()
 

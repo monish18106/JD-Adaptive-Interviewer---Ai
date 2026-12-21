@@ -400,3 +400,334 @@ button:disabled {
         max-width: 100%;
     }
 }
+
+
+/* =====================================
+   ACTIVE INTERVIEWS AND HISTORY
+===================================== */
+
+.dashboard-list-section {
+    margin-top: 35px;
+}
+
+.dashboard-list-section h2 {
+    margin-bottom: 8px;
+}
+
+.dashboard-list-section > p,
+#historyPage > p {
+    color: #64748b;
+    margin-bottom: 20px;
+    line-height: 1.5;
+}
+
+#activeInterviewsContainer,
+#historyInterviewsContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.loading-message,
+.empty-message,
+.error-message {
+    padding: 18px;
+    background: white;
+    border-radius: 8px;
+    color: #64748b;
+}
+
+.error-message {
+    color: #dc2626;
+}
+
+/* Interview card */
+
+.interview-card {
+    background: white;
+    padding: 22px;
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e2e8f0;
+}
+
+.interview-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.interview-card h3 {
+    margin-bottom: 8px;
+    color: #1e293b;
+}
+
+.interview-meta {
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-top: 5px;
+}
+
+/* Status labels */
+
+.interview-status {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: capitalize;
+}
+
+.status-pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-in_progress {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.status-completed {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status-closed {
+    background: #e2e8f0;
+    color: #475569;
+}
+
+/* Interview progress */
+
+.interview-card-progress {
+    margin-top: 18px;
+}
+
+.interview-card-progress-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #475569;
+}
+
+.interview-card-progress progress {
+    width: 100%;
+    height: 10px;
+    accent-color: #2563eb;
+}
+
+/* Interview actions */
+
+.interview-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.interview-card-actions button {
+    min-width: 110px;
+}
+
+.interview-card-actions .close-interview-button {
+    background: #dc2626;
+}
+
+.interview-card-actions .close-interview-button:hover {
+    background: #b91c1c;
+}
+
+.interview-card-actions .report-button {
+    background: #15803d;
+}
+
+.interview-card-actions .report-button:hover {
+    background: #166534;
+}
+
+.interview-card-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* History score */
+
+.interview-score {
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #2563eb;
+}
+
+/* Responsive */
+
+@media (max-width: 750px) {
+    .interview-card {
+        padding: 18px;
+    }
+
+    .interview-card-actions {
+        flex-direction: column;
+    }
+
+    .interview-card-actions button {
+        width: 100%;
+    }
+}
+
+
+/* ==========================================
+   EVALUATION REPORT MODAL
+========================================== */
+
+.report-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(12, 20, 43, 0.68);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.report-modal {
+    width: min(820px, 100%);
+    max-height: 90vh;
+    overflow: auto;
+    background: #fff;
+    border-radius: 15px;
+    padding: 25px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.25);
+}
+
+/* Report header */
+
+.report-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 16px;
+    margin-bottom: 18px;
+}
+
+.report-modal-header h2 {
+    font-size: 22px;
+    color: #1e293b;
+}
+
+.report-kicker {
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    font-weight: 700;
+    color: #64748b;
+    margin-bottom: 6px;
+}
+
+#closeReportModal {
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    background: #eef2f7;
+    color: #334155;
+    font-size: 24px;
+    line-height: 1;
+}
+
+/* Score panel */
+
+.report-score-panel {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    padding: 17px;
+    margin-bottom: 18px;
+}
+
+.report-score-panel > strong {
+    font-size: 29px;
+    color: #2563eb;
+    white-space: nowrap;
+}
+
+.report-score-panel b {
+    color: #1e293b;
+}
+
+.report-score-panel p {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 5px;
+}
+
+/* Report sections */
+
+.report-section {
+    margin: 18px 0;
+}
+
+.report-section h3 {
+    font-size: 14px;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.report-section p,
+.report-section li {
+    font-size: 13px;
+    color: #475569;
+    line-height: 1.65;
+}
+
+.report-section ul {
+    padding-left: 20px;
+}
+
+.report-section li {
+    margin: 5px 0;
+}
+
+/* Strengths and weaknesses layout */
+
+.report-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+
+/* Report creation date */
+
+.report-date {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 20px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 650px) {
+    .report-modal {
+        padding: 18px;
+    }
+
+    .report-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .report-score-panel {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

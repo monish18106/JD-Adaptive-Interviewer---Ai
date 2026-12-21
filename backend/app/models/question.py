@@ -1,7 +1,12 @@
-
+ 
 from sqlalchemy import (
-    Column, Integer, String, Text, ForeignKey,
-    JSON, UniqueConstraint
+    Column,
+    Integer,
+    String,
+    Text,
+    ForeignKey,
+    JSON,
+    UniqueConstraint
 )
 from sqlalchemy.orm import relationship
 
@@ -19,7 +24,11 @@ class Question(Base):
         ),
     )
 
-    question_id = Column(Integer, primary_key=True, index=True)
+    question_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
 
     interview_id = Column(
         Integer,
@@ -27,12 +36,24 @@ class Question(Base):
         nullable=False
     )
 
-    question_number = Column(Integer, nullable=False)
-    question_text = Column(Text, nullable=False)
+    question_number = Column(
+        Integer,
+        nullable=False
+    )
+
+    question_text = Column(
+        Text,
+        nullable=False
+    )
+
     category = Column(String(100))
+
     difficulty = Column(String(50))
 
-    evaluation_criteria = Column(JSON, nullable=True)
+    evaluation_criteria = Column(
+        JSON,
+        nullable=True
+    )
 
     interview = relationship(
         "Interview",

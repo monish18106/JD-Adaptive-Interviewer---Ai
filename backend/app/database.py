@@ -33,6 +33,7 @@ def init_db():
         Interview,
         Question,
         Answer,
+        AnswerEvaluation,
         Report
     )
 

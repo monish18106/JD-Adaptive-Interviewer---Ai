@@ -6,13 +6,59 @@ from app.config import settings
 from app.services.llm_service import get_groq_client
 
 
-QUESTION_COUNT = 15
+QUESTION_COUNT = 5
 
 VALID_DIFFICULTIES = {
     "easy",
     "medium",
     "hard"
 }
+
+EXPECTED_DIFFICULTY_DISTRIBUTION = {
+    "easy": 2,
+    "medium": 2,
+    "hard": 1
+}
+
+# Reject questions that explicitly require coding or programming tasks.
+# Conceptual discussions of algorithms and technologies remain allowed.
+CODING_QUESTION_PATTERNS = [
+    r"\bwrite\s+(?:a\s+)?(?:code|program|script|function|query)\b",
+    r"\b(?:code|program|script)\s+(?:a|an|the)\b",
+    r"\bwrite\s+(?:the\s+)?(?:sql|python|java|c\+\+|javascript)\b",
+    r"\bimplement\s+(?:a|an|the)\b",
+    r"\bcode\s+(?:this|the|a|an)\b",
+    r"\bprogramming\s+exercise\b",
+    r"\bcoding\s+exercise\b",
+    r"\bsolve\s+(?:this\s+)?coding\s+problem\b",
+    r"\bpredict\s+(?:the\s+)?output\b",
+    r"\bwhat\s+(?:will|would)\s+(?:be\s+)?(?:the\s+)?output\b",
+    r"\bfind\s+the\s+output\b",
+    r"\bcomplete\s+(?:the\s+)?code\b",
+    r"\bfill\s+in\s+the\s+code\b",
+    r"\bdebug\s+(?:this\s+)?(?:code|program|script)\b",
+    r"\bwrite\s+(?:an?\s+)?algorithm\b",
+    r"\bconvert\s+(?:this\s+)?(?:logic|algorithm)\s+into\s+code\b",
+    r"\bsyntax\s+of\b"
+]
+
+
+def is_coding_question(question_text: str) -> bool:
+    """
+    Check whether a question explicitly asks the candidate
+    to perform a coding or programming task.
+    """
+
+    normalized_text = re.sub(
+        r"\s+",
+        " ",
+        question_text.strip().lower()
+    )
+
+    return any(
+        re.search(pattern, normalized_text)
+        for pattern in CODING_QUESTION_PATTERNS
+    )
 
 
 def generate_interview_questions(
@@ -21,8 +67,8 @@ def generate_interview_questions(
     extracted_data
 ):
     """
-    Generate exactly 15 job-specific interview questions
-    using Groq GPT-OSS 120B.
+    Generate exactly 5 job-specific, non-coding interview
+    questions using Groq GPT-OSS 120B.
     """
 
     if not job_role or not job_role.strip():
@@ -37,38 +83,84 @@ def generate_interview_questions(
 You are an experienced technical interviewer specializing
 in campus placement interviews.
 
-Generate exactly 15 distinct interview questions based on
-the supplied job role, complete job description, and
-extracted job requirements.
+Generate exactly 5 distinct, job-specific interview questions
+based on the supplied job role, complete job description,
+and extracted job requirements.
 
-Question design requirements:
+IMPORTANT: THIS IS A STRICTLY NON-CODING INTERVIEW.
+
+The candidate will answer every question verbally.
+
+STRICTLY PROHIBITED QUESTION TYPES:
+
+1. Asking the candidate to write code or a program.
+2. Asking the candidate to implement a function, algorithm,
+   data structure, or programming solution.
+3. Asking the candidate to complete or debug source code.
+4. Asking the candidate to predict or explain the output
+   of a given code snippet.
+5. Asking programming syntax or language-specific syntax
+   recall questions.
+6. Asking the candidate to write SQL queries or scripts.
+7. Asking practical coding exercises or programming tests.
+
+Do not include code snippets in questions.
+
+Questions may discuss programming languages, algorithms,
+data structures, databases, frameworks, and technologies
+at a conceptual or practical level.
+
+For example:
+
+PROHIBITED:
+"Write a Python program to reverse a string."
+
+ALLOWED:
+"Explain how string reversal can be approached in Python
+and discuss the trade-offs between different approaches."
+
+QUESTION DESIGN REQUIREMENTS:
 
 1. Every question must be relevant to the supplied job role.
 2. Prioritize skills and technologies explicitly mentioned
    in the job description.
-3. Cover technical knowledge, practical application,
-   problem-solving, and behavioral competencies where
-   relevant to the role.
-4. Avoid generic questions that are unrelated to the role.
-5. Do not repeat questions or ask the same concept in
-   slightly different wording.
-6. Questions must be clear and suitable for a campus
-   placement interview.
-7. Use a balanced difficulty distribution:
-   - 5 easy questions
-   - 6 medium questions
-   - 4 hard questions
+3. Questions must be answerable through spoken explanations.
+4. Cover technical knowledge, practical application,
+   problem-solving, tools, technologies, and conceptual
+   understanding.
+5. Avoid generic questions unrelated to the job role.
+6. Do not repeat questions or test the same concept twice.
+7. Questions must be clear and suitable for campus placements.
 8. Do not include answers.
 9. Each question must have 2 to 4 evaluation criteria.
-10. Return exactly 15 questions, numbered from 1 to 15.
-11. Return valid JSON only.
+10. Return exactly 5 questions numbered from 1 to 5.
+
+QUESTION CATEGORY COVERAGE:
+
+Across the 5 questions, cover these areas:
+
+- Core concepts and fundamentals.
+- Job-description-specific technical knowledge.
+- Practical scenarios and problem-solving.
+- Tools, technologies, and real-world applications.
+- Deeper conceptual understanding and technical decisions.
+
+The categories can overlap naturally when relevant to the role.
+
+DIFFICULTY DISTRIBUTION:
+
+- 2 easy questions.
+- 2 medium questions.
+- 1 hard question.
 
 Allowed difficulty values:
 easy, medium, hard
 
 Use concise category names such as:
 Technical, Fundamentals, Practical, Problem Solving,
-Behavioral.
+Tools and Technologies, Conceptual.
+
+Return valid JSON only.
 
 Return this exact JSON structure:
 
@@ -98,8 +190,14 @@ COMPLETE JOB DESCRIPTION:
 EXTRACTED JOB REQUIREMENTS:
 {json.dumps(extracted_data, ensure_ascii=False)}
 
-Generate exactly 15 distinct interview questions using
-the requirements above.
+Generate exactly 5 distinct, non-coding interview questions.
+
+All questions must be suitable for verbal answers.
+Do not generate coding exercises, programming tasks,
+syntax questions, or code-output prediction questions.
+
+Follow the required difficulty distribution:
+2 easy, 2 medium, and 1 hard.
 """
 
     response = client.chat.completions.create(
@@ -168,18 +266,29 @@ the requirements above.
 
         if question_number != expected_number:
             raise RuntimeError(
-                "Question numbers must be sequential from 1 to 15"
+                "Question numbers must be sequential from 1 to 5"
             )
 
-        if not isinstance(question_text, str) or not question_text.strip():
+        if (
+            not isinstance(question_text, str)
+            or not question_text.strip()
+        ):
             raise RuntimeError(
                 f"Question {expected_number} has empty question text"
+            )
+
+        question_text = question_text.strip()
+
+        if is_coding_question(question_text):
+            raise RuntimeError(
+                f"Question {expected_number} violates the "
+                "non-coding interview requirement"
             )
 
         normalized_text = re.sub(
             r"\s+",
             " ",
-            question_text.strip().lower()
+            question_text.lower()
         )
 
         if normalized_text in seen_questions:
@@ -222,7 +331,7 @@ the requirements above.
 
         validated_questions.append({
             "question_number": expected_number,
-            "question_text": question_text.strip(),
+            "question_text": question_text,
             "category": category.strip(),
             "difficulty": difficulty,
             "evaluation_criteria": [
@@ -233,22 +342,18 @@ the requirements above.
 
     difficulty_counts = {
         difficulty: sum(
-            1 for question in validated_questions
+            1
+            for question in validated_questions
             if question["difficulty"] == difficulty
         )
         for difficulty in VALID_DIFFICULTIES
     }
 
-    expected_distribution = {
-        "easy": 5,
-        "medium": 6,
-        "hard": 4
-    }
-
-    if difficulty_counts != expected_distribution:
+    if difficulty_counts != EXPECTED_DIFFICULTY_DISTRIBUTION:
         raise RuntimeError(
             "Generated questions do not match the required "
-            "difficulty distribution"
+            "difficulty distribution. Expected 2 easy, "
+            "2 medium, and 1 hard."
         )
 
     return validated_questions

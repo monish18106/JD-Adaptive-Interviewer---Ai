@@ -199,7 +199,11 @@ async function loadProfile() {
         registerSection.classList.add("hidden");
         dashboardSection.classList.remove("hidden");
 
-        await loadDashboardStats();
+        await Promise.all([
+            loadDashboardStats(),
+            loadActiveInterviews(),
+            loadInterviewHistory()
+        ]);
 
     } catch (error) {
         localStorage.removeItem("access_token");
@@ -234,6 +238,15 @@ document.querySelectorAll(".sidebar nav a").forEach(link => {
         });
 
         document.getElementById(`${page}Page`).classList.remove("hidden");
+
+        if (page === "overview") {
+            loadDashboardStats();
+            loadActiveInterviews();
+        }
+
+        if (page === "history") {
+            loadInterviewHistory();
+        }
     });
 });
 
@@ -279,6 +292,241 @@ async function loadDashboardStats() {
         console.error("Dashboard statistics error:", error);
     }
 }
+
+// ==========================================
+// ACTIVE INTERVIEWS AND INTERVIEW HISTORY
+// ==========================================
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
+
+function formatInterviewDate(value) {
+    if (!value) return "Date unavailable";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Date unavailable";
+    }
+
+    return date.toLocaleString();
+}
+
+function renderActiveInterviews(interviews) {
+    const container = document.getElementById("activeInterviewsContainer");
+
+    if (!interviews || interviews.length === 0) {
+        container.innerHTML = `
+            <p class="empty-message">
+                No active interviews. Start a new interview to begin practicing.
+            </p>
+        `;
+        return;
+    }
+
+    container.innerHTML = interviews.map(interview => {
+        const status = String(interview.status || "").toLowerCase();
+        const canStart = interview.total_questions > 0;
+        const startLabel = status === "in_progress" ? "Resume" : "Start";
+
+        return `
+            <div class="interview-card">
+                <div class="interview-card-header">
+                    <div>
+                        <h3>${escapeHTML(interview.job_role || "Untitled Interview")}</h3>
+                        <p class="interview-meta">
+                            Interview #${interview.interview_id}
+                        </p>
+                        <p class="interview-meta">
+                            ${escapeHTML(formatInterviewDate(interview.interview_date))}
+                        </p>
+                    </div>
+
+                    <span class="interview-status status-${escapeHTML(status)}">
+                        ${escapeHTML(status.replace("_", " "))}
+                    </span>
+                </div>
+
+                <div class="interview-card-progress">
+                    <div class="interview-card-progress-info">
+                        <span>
+                            ${interview.answered_count} / ${interview.total_questions} questions answered
+                        </span>
+                        <strong>${interview.progress}%</strong>
+                    </div>
+                    <progress value="${interview.progress}" max="100"></progress>
+                </div>
+
+                <div class="interview-card-actions">
+                    <button
+                        class="start-resume-button"
+                        data-action="start"
+                        data-id="${interview.interview_id}"
+                        ${canStart ? "" : "disabled"}
+                        title="${canStart ? "" : "This interview has no questions."}"
+                    >
+                        ${startLabel}
+                    </button>
+
+                    <button
+                        class="close-interview-button"
+                        data-action="close"
+                        data-id="${interview.interview_id}"
+                    >
+                        Close
+                    </button>
+                </div>
+
+                ${canStart ? "" : `
+                    <p class="interview-meta">
+                        This interview has no questions and cannot be started.
+                        You can close it instead.
+                    </p>
+                `}
+            </div>
+        `;
+    }).join("");
+}
+
+async function loadActiveInterviews() {
+    const container = document.getElementById("activeInterviewsContainer");
+
+    try {
+        const result = await apiRequest("/dashboard/active-interviews");
+        renderActiveInterviews(result.interviews || []);
+    } catch (error) {
+        console.error("Active interviews error:", error);
+        container.innerHTML = `
+            <p class="error-message">
+                Unable to load active interviews: ${escapeHTML(error.message)}
+            </p>
+        `;
+    }
+}
+
+function renderInterviewHistory(interviews) {
+    const container = document.getElementById("historyInterviewsContainer");
+    if (!interviews || interviews.length === 0) {
+        container.innerHTML = `<p class="empty-message">No completed or closed interviews yet.</p>`;
+        return;
+    }
+    container.innerHTML = interviews.map(interview => {
+        const status = String(interview.status || "").toLowerCase();
+        const hasReport = Boolean(interview.has_report ?? interview.report_available ?? interview.has_saved_report);
+        const answered = Number(interview.answered_count) || 0;
+        const total = Number(interview.total_questions) || 0;
+        const score = interview.overall_score;
+        let reportText = hasReport && score !== null && score !== undefined
+            ? `Saved report · ${escapeHTML(score)}/100`
+            : (status === "closed" && answered === 0 ? "Closed · Not evaluated" : (hasReport ? "Saved report available" : "Report not generated yet"));
+        return `
+            <div class="interview-card">
+                <div class="interview-card-header"><div>
+                    <h3>${escapeHTML(interview.job_role || "Untitled Interview")}</h3>
+                    <p class="interview-meta">Interview #${interview.interview_id}</p>
+                    <p class="interview-meta">${escapeHTML(formatInterviewDate(interview.interview_date))}</p>
+                </div><span class="interview-status status-${escapeHTML(status)}">${escapeHTML(status.replace("_", " "))}</span></div>
+                <div class="interview-card-progress"><div class="interview-card-progress-info">
+                    <span>${answered} / ${total} questions answered</span><strong>${Number(interview.progress) || 0}%</strong>
+                </div><progress value="${Number(interview.progress) || 0}" max="100"></progress></div>
+                <p class="interview-score">${reportText}</p>
+                <div class="interview-card-actions">
+                    ${hasReport ? `<button class="report-button" data-action="view-report" data-id="${interview.interview_id}">View report</button>` : ""}
+                    ${!hasReport && answered > 0 ? `<button class="report-button" data-action="generate-report" data-id="${interview.interview_id}">Generate report</button>` : ""}
+                </div>
+            </div>`;
+    }).join("");
+}
+
+async function loadInterviewHistory() {
+    const container = document.getElementById("historyInterviewsContainer");
+
+    try {
+        const result = await apiRequest("/dashboard/interview-history");
+        renderInterviewHistory(result.interviews || []);
+    } catch (error) {
+        console.error("Interview history error:", error);
+        container.innerHTML = `
+            <p class="error-message">
+                Unable to load interview history: ${escapeHTML(error.message)}
+            </p>
+        `;
+    }
+}
+
+// ==========================================
+// ACTIVE INTERVIEW ACTIONS
+// ==========================================
+
+document.getElementById("activeInterviewsContainer")
+    .addEventListener("click", async (event) => {
+        const button = event.target.closest("button[data-action]");
+
+        if (!button || button.disabled) {
+            return;
+        }
+
+        const interviewId = Number(button.dataset.id);
+        const action = button.dataset.action;
+
+        if (!Number.isInteger(interviewId) || interviewId <= 0) {
+            return;
+        }
+
+        if (action === "start") {
+            currentInterviewId = interviewId;
+
+            document.querySelector('[data-page="interview"]').click();
+
+            try {
+                button.disabled = true;
+                await startInterview();
+            } catch (error) {
+                document.getElementById("setupMessage").textContent =
+                    error.message;
+                console.error("Unable to start/resume interview:", error);
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        if (action === "close") {
+            const confirmed = confirm(
+                `Close interview #${interviewId}? Any submitted answers will be preserved. This interview cannot be resumed after closing.`
+            );
+
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+                button.disabled = true;
+
+                await apiRequest(`/interviews/${interviewId}/close`, {
+                    method: "POST"
+                });
+
+                await Promise.all([
+                    loadActiveInterviews(),
+                    loadInterviewHistory(),
+                    loadDashboardStats()
+                ]);
+
+                alert("Interview closed successfully. Submitted answers have been preserved.");
+
+            } catch (error) {
+                alert(`Unable to close interview: ${error.message}`);
+                button.disabled = false;
+            }
+        }
+    });
 
 // ==========================================
 // RESET INTERVIEW UI
@@ -381,11 +629,14 @@ async function startInterview() {
     await handleInterviewResult(result);
 }
 
+
 // ==========================================
 // HANDLE INTERVIEW RESPONSE
 // ==========================================
 
 async function handleInterviewResult(result) {
+    const totalQuestions = Number(result.total_questions) || 5;
+
     document.getElementById("interviewProgress").value =
         result.progress;
 
@@ -393,7 +644,7 @@ async function handleInterviewResult(result) {
         `${result.progress}%`;
 
     document.getElementById("questionProgress").textContent =
-        `Question ${Math.min(result.answered_count + 1, 15)} of 15`;
+        `Question ${Math.min(result.answered_count + 1, totalQuestions)} of ${totalQuestions}`;
 
     if (result.status === "completed" || !result.current_question) {
         await stopMicrophone();
@@ -404,9 +655,13 @@ async function handleInterviewResult(result) {
 
         document.getElementById("completionMessage").textContent =
             result.interviewer_message ||
-            "You have completed all 15 questions.";
+            `You have completed all ${totalQuestions} questions.`;
 
-        await loadDashboardStats();
+        await Promise.all([
+            loadDashboardStats(),
+            loadActiveInterviews(),
+            loadInterviewHistory()
+        ]);
 
         return;
     }
@@ -434,11 +689,12 @@ async function handleInterviewResult(result) {
         "Your spoken words will appear here...";
 
     document.getElementById("questionProgress").textContent =
-        `Question ${result.answered_count + 1} of 15`;
+        `Question ${result.answered_count + 1} of ${totalQuestions}`;
 
     // Generate and play interviewer speech.
     await speakCurrentQuestion();
 }
+
 
 // ==========================================
 // PIPER TEXT-TO-SPEECH
@@ -761,6 +1017,73 @@ document.getElementById("newInterviewButton").onclick = () => {
 
     loadDashboardStats();
 };
+
+// ==========================================
+// SAVED EVALUATION REPORTS
+// ==========================================
+
+function ensureReportModal() {
+    if (document.getElementById("reportModal")) return;
+    const modal = document.createElement("div");
+    modal.id = "reportModal";
+    modal.className = "report-modal-backdrop hidden";
+    modal.innerHTML = `
+        <section class="report-modal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+            <div class="report-modal-header"><div><p class="report-kicker">INTERVIEW RESULTS</p><h2 id="reportModalTitle">Evaluation report</h2></div><button type="button" id="closeReportModal" aria-label="Close report">×</button></div>
+            <div id="reportModalBody"><p class="loading-message">Loading report...</p></div>
+        </section>`;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", event => { if (event.target === modal) modal.classList.add("hidden"); });
+    document.getElementById("closeReportModal").onclick = () => modal.classList.add("hidden");
+}
+
+function reportList(title, values) {
+    const items = Array.isArray(values) ? values : [];
+    return `<section class="report-section"><h3>${escapeHTML(title)}</h3>${items.length ? `<ul>${items.map(item => `<li>${escapeHTML(item)}</li>`).join("")}</ul>` : `<p>None recorded.</p>`}</section>`;
+}
+
+async function openSavedReport(interviewId) {
+    ensureReportModal();
+    const modal = document.getElementById("reportModal");
+    const body = document.getElementById("reportModalBody");
+    modal.classList.remove("hidden");
+    body.innerHTML = `<p class="loading-message">Loading saved report...</p>`;
+    try {
+        const report = await apiRequest(`/interviews/${interviewId}/report`);
+        const score = report.overall_score === null || report.overall_score === undefined ? "Not available" : `${Number(report.overall_score).toFixed(1)}/100`;
+        body.innerHTML = `
+            <div class="report-score-panel"><strong>${escapeHTML(score)}</strong><div><b>${escapeHTML(report.job_role || "Interview")}</b><p>${escapeHTML(report.report_type || "evaluation")} · ${Number(report.answered_count)||0}/${Number(report.total_questions)||0} answers</p></div></div>
+            <section class="report-section"><h3>Overall feedback</h3><p>${escapeHTML(report.feedback || "No feedback available.")}</p></section>
+            <div class="report-grid">${reportList("Strengths", report.strengths)}${reportList("Areas to improve", report.weaknesses)}</div>
+            ${reportList("Suggestions", report.suggestions)}
+            <p class="report-date">Created: ${escapeHTML(formatInterviewDate(report.created_at))}</p>`;
+    } catch (error) {
+        body.innerHTML = `<p class="error-message">Unable to load report: ${escapeHTML(error.message)}</p>`;
+    }
+}
+
+ensureReportModal();
+document.getElementById("historyInterviewsContainer").addEventListener("click", async event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const id = Number(button.dataset.id);
+    if (!Number.isInteger(id) || id <= 0) return;
+    button.disabled = true;
+    try {
+        if (button.dataset.action === "view-report") {
+            await openSavedReport(id);
+        } else if (button.dataset.action === "generate-report") {
+            const result = await apiRequest(`/interviews/${id}/generate-report`, { method: "POST" });
+            if (result.status !== "generated") throw new Error(result.message || "Report generation failed.");
+            await loadInterviewHistory();
+            await openSavedReport(id);
+        }
+    } catch (error) {
+        alert(`Report operation failed: ${error.message}`);
+    } finally {
+        button.disabled = false;
+    }
+});
 
 // ==========================================
 // INITIALIZE APPLICATION
