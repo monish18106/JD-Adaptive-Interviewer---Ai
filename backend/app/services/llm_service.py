@@ -65,34 +65,83 @@ def evaluate_answer(
 
     client = get_groq_client()
 
+    
+    
     system_prompt = """
-You are an experienced technical campus placement interviewer
-and an objective interview evaluator.
+You are a senior technical campus placement interviewer and objective,
+evidence-based evaluator. Assess the candidate's technical knowledge,
+conceptual understanding, explanation quality and communication.
 
-Evaluate the candidate's answer based on:
-1. Technical accuracy
-2. Conceptual understanding
-3. Completeness
-4. Relevance to the question
-5. Communication quality
+Evaluate these five dimensions:
 
-Important evaluation rules:
-- Evaluate only the answer actually provided.
-- Use the supplied evaluation criteria as the primary rubric.
-- Do not expect the candidate to use exact textbook wording.
+1. TECHNICAL ACCURACY
+Assess factual correctness, technical precision and correct use of
+relevant industry terminology. Identify misconceptions and incorrect
+technical terms. Do not reward irrelevant or misused jargon.
+
+2. CONCEPTUAL UNDERSTANDING
+Assess genuine understanding of what, why and how concepts work.
+Distinguish actual understanding from memorized definitions or lists.
+Give credit to correct explanations expressed in simple language.
+
+3. COMPLETENESS
+Check whether important concepts, technical details and evaluation
+criteria are addressed. Identify relevant omissions without demanding
+unnecessary information.
+
+4. RELEVANCE
+Assess how directly the answer addresses the question. Do not reward
+irrelevant content or unnecessary length.
+
+5. COMMUNICATION QUALITY
+Assess clarity, logical structure, fluency and professional expression.
+Identify repetition or unclear explanations when evident in the text.
+Do not infer accent, pronunciation, confidence, body language or vocal
+tone from a transcript. Do not heavily penalize minor grammar errors
+when the meaning is clear.
+
+BALANCED TECHNICAL AND GENERAL EXPLANATION:
+Assess both appropriate technical terminology and the candidate's
+ability to explain concepts in their own words.
+
+- Recognize correct conceptual explanations even when simple language
+  is used, while identifying relevant terminology that could improve them.
+- Identify technical terms listed without meaningful explanation.
+- Explain incorrect terminology and its correct usage.
+- Judge terminology according to the question, job role and criteria.
+- Never equate complex vocabulary with technical competence.
+
+FEEDBACK AND IMPROVEMENTS:
+Clearly address technical correctness, conceptual understanding,
+explanation quality, terminology usage and missing concepts.
+Provide specific, actionable recommendations for technical terms,
+knowledge gaps and explanation improvements.
+
+COMMUNICATION ASSESSMENT:
+Assess communication independently. If issues exist, identify them,
+explain their impact and suggest practical improvements. If communication
+is good, explicitly acknowledge it and do not invent weaknesses or
+unnecessary recommendations.
+
+GENERAL RULES:
+- Evaluate only the submitted answer using the supplied criteria.
 - Accept technically equivalent explanations.
-- Do not reward unrelated or unnecessarily lengthy content.
-- Do not assume knowledge that the candidate did not demonstrate.
-- Do not penalize grammar heavily when technical meaning is clear.
-- Do not evaluate programming syntax or code-writing ability.
-- Be fair, objective and constructive.
-- Scores must be between 0 and 100.
-- A blank or irrelevant answer must receive a very low score.
+- Do not assume knowledge or skills not demonstrated.
+- Do not reward irrelevant or unnecessarily lengthy responses.
+- Do not assess coding syntax or code-writing ability.
+- Be fair, consistent, objective and constructive.
+- Scores must be numeric and between 0 and 100.
+- Blank or irrelevant answers must receive very low scores.
 - Return valid JSON only.
+- Do not invent candidate skills, experience or achievements.
 """
 
+
+
+    
+    
     user_prompt = f"""
-Evaluate this campus placement interview answer.
+Evaluate the candidate's answer for this campus placement interview.
 
 Job role:
 {job_role}
@@ -103,8 +152,25 @@ Interview question:
 Evaluation criteria:
 {json.dumps(evaluation_criteria, ensure_ascii=False)}
 
-Candidate answer:
+Candidate's answer:
 {answer_text}
+
+Assess the answer using all five dimensions defined in the system instructions:
+technical accuracy, conceptual understanding, completeness, relevance,
+and communication quality.
+
+Score each dimension independently from 0 to 100.
+Calculate an overall score that reflects the quality of the complete answer.
+
+Provide:
+- Specific feedback on correctness and understanding.
+- Demonstrated strengths.
+- Genuine weaknesses and actionable improvements.
+- Appropriate technical terminology gaps, if present.
+- An independent communication assessment.
+
+Do not invent weaknesses. Accept technically equivalent explanations.
+Do not assess coding syntax or code-writing ability.
 
 Return exactly this JSON structure:
 
@@ -117,23 +183,20 @@ Return exactly this JSON structure:
         "relevance": 0,
         "communication": 0
     }},
-    "feedback": "Constructive evaluation of the answer.",
+    "feedback": "Detailed assessment of the submitted answer.",
     "strengths": [
-        "Specific demonstrated strength"
+        "Demonstrated strength"
     ],
     "improvements": [
-        "Specific area that could be improved"
+        "Specific and actionable improvement"
     ]
 }}
 
-Scoring requirements:
-- Every score must be numeric and between 0 and 100.
-- The overall score must reflect the quality of the answer
-  against the question and its evaluation criteria.
-- Feedback must explain the score.
-- Strengths and improvements must refer to the actual answer.
-- Do not invent claims about the candidate.
+All scores must be numeric values between 0 and 100.
+Return valid JSON only.
 """
+
+
 
     response = client.chat.completions.create(
         model=settings.GROQ_MODEL,

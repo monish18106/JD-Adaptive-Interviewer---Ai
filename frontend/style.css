@@ -731,3 +731,38 @@ button:disabled {
         flex-direction: column;
     }
 }
+
+
+/* ==========================================
+   AUTOMATIC VOICE INTERVIEW EXPERIENCE
+========================================== */
+.voice-stage, .answer-stage { margin-top: 22px; }
+.voice-stage-heading, .answer-stage-heading { display:flex; align-items:center; gap:13px; justify-content:space-between; }
+.voice-stage-heading { justify-content:flex-start; }
+.voice-avatar { width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center; border-radius:50%; background:#dbeafe; color:#1d4ed8; font-size:12px; font-weight:800; }
+.voice-stage-heading h3, .answer-stage-heading h3 { margin:0 0 4px; }
+#voiceStageStatus { color:#64748b; font-size:13px; }
+#interviewerMessage { min-height:54px; background:#f8fafc; border-color:#e2e8f0; font-size:15px; }
+.question-card { margin:18px 0 0; min-height:120px; }
+#currentQuestion { min-height:48px; font-size:17px; }
+.typewriter-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.typewriter-text.typing::after { content:""; display:inline-block; width:2px; height:1em; margin-left:3px; vertical-align:-2px; background:#2563eb; animation:typingCaret .8s steps(1) infinite; }
+@keyframes typingCaret { 50% { opacity:0; } }
+.answer-stage { padding-top:20px; border-top:1px solid #e2e8f0; }
+.listening-indicator { display:inline-flex; align-items:center; gap:8px; padding:7px 11px; border-radius:20px; background:#f1f5f9; color:#64748b; font-size:12px; font-weight:700; }
+.listening-indicator i { width:8px; height:8px; border-radius:50%; background:#94a3b8; }
+.listening-indicator.is-listening { background:#ecfdf5; color:#047857; }
+.listening-indicator.is-listening i { background:#10b981; box-shadow:0 0 0 4px rgba(16,185,129,.14); animation:listeningPulse 1.3s infinite; }
+@keyframes listeningPulse { 50% { box-shadow:0 0 0 7px rgba(16,185,129,.04); } }
+.live-transcript { min-height:125px; max-height:280px; overflow-y:auto; padding:18px; margin-top:14px; border:1px solid #dbe3ef; border-radius:10px; background:#fbfdff; color:#1e293b; font-size:16px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
+.speech-status { margin:12px 0; color:#64748b; font-size:13px; }
+.voice-meter { height:25px; display:flex; align-items:center; gap:4px; opacity:.35; }
+.voice-meter span { width:4px; height:7px; border-radius:4px; background:#2563eb; }
+.voice-meter.active { opacity:1; }
+.voice-meter.active span { animation:voiceWave .75s ease-in-out infinite alternate; }
+.voice-meter.active span:nth-child(2n) { animation-delay:.15s; }
+.voice-meter.active span:nth-child(3n) { animation-delay:.3s; }
+@keyframes voiceWave { to { height:22px; } }
+.answer-storage, .voice-hidden-controls { display:none !important; }
+#answerMessage { margin-top:8px; color:#2563eb; font-size:13px; }
+@media(max-width:750px) { .voice-stage-heading, .answer-stage-heading { align-items:flex-start; } .live-transcript { min-height:110px; font-size:15px; } #currentQuestion { font-size:16px; } }

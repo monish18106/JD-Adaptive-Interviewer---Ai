@@ -17,6 +17,23 @@ let micSocket = null;
 let finalTranscript = "";
 let microphoneRunning = false;
 
+// Automatic voice activity detection (VAD)
+const VAD_CONFIG = {
+    rmsThreshold: 0.012,
+    speechStartMs: 800,
+    silenceEndMs: 5000,
+    maxAnswerMs: 120000,
+    minimumWords: 2,
+    transcriptSettleMs: 450
+};
+let speechCandidateAt = null;
+let speechDetected = false;
+let lastSpeechAt = 0;
+let answerStartedAt = 0;
+let autoSubmitTriggered = false;
+let questionSequenceToken = 0;
+let questionAudio = null;
+
 // ==========================================
 // DOM ELEMENTS
 // ==========================================
@@ -533,6 +550,8 @@ document.getElementById("activeInterviewsContainer")
 // ==========================================
 
 function resetInterviewUI() {
+    questionSequenceToken++;
+    stopMicrophone();
     interviewSetup.classList.remove("hidden");
     interviewSession.classList.add("hidden");
     interviewCompleted.classList.add("hidden");
@@ -540,22 +559,21 @@ function resetInterviewUI() {
     document.getElementById("setupMessage").textContent = "";
     document.getElementById("answerMessage").textContent = "";
     document.getElementById("answerText").value = "";
-
     document.getElementById("liveTranscript").textContent =
-        "Your spoken words will appear here...";
-
-    document.getElementById("interviewerMessage").textContent =
-        "Your interviewer will speak here.";
-
-    document.getElementById("speechStatus").textContent =
-        "Microphone is stopped.";
-
-    document.getElementById("interviewerAudio").removeAttribute("src");
+        "Your spoken answer will appear here as you speak.";
+    document.getElementById("interviewerMessage").textContent = "";
+    document.getElementById("currentQuestion").textContent = "";
+    document.getElementById("speechStatus").textContent = "Waiting for the next question.";
     document.getElementById("interviewProgress").value = 0;
 
     finalTranscript = "";
     currentInterviewId = null;
     currentQuestionId = null;
+    autoSubmitTriggered = false;
+    speechDetected = false;
+    speechCandidateAt = null;
+    lastSpeechAt = 0;
+    answerStartedAt = 0;
 }
 
 // ==========================================
@@ -636,111 +654,116 @@ async function startInterview() {
 
 async function handleInterviewResult(result) {
     const totalQuestions = Number(result.total_questions) || 5;
-
-    document.getElementById("interviewProgress").value =
-        result.progress;
-
-    document.getElementById("progressPercentage").textContent =
-        `${result.progress}%`;
-
-    document.getElementById("questionProgress").textContent =
-        `Question ${Math.min(result.answered_count + 1, totalQuestions)} of ${totalQuestions}`;
+    document.getElementById("interviewProgress").value = result.progress || 0;
+    document.getElementById("progressPercentage").textContent = `${result.progress || 0}%`;
 
     if (result.status === "completed" || !result.current_question) {
+        questionSequenceToken++;
         await stopMicrophone();
-
         interviewSetup.classList.add("hidden");
         interviewSession.classList.add("hidden");
         interviewCompleted.classList.remove("hidden");
-
         document.getElementById("completionMessage").textContent =
-            result.interviewer_message ||
-            `You have completed all ${totalQuestions} questions.`;
-
-        await Promise.all([
-            loadDashboardStats(),
-            loadActiveInterviews(),
-            loadInterviewHistory()
-        ]);
-
+            result.interviewer_message || `You have completed all ${totalQuestions} questions.`;
+        await Promise.all([loadDashboardStats(), loadActiveInterviews(), loadInterviewHistory()]);
         return;
     }
 
     const question = result.current_question;
-
     currentQuestionId = question.question_id;
-
     interviewSetup.classList.add("hidden");
     interviewCompleted.classList.add("hidden");
     interviewSession.classList.remove("hidden");
 
-    document.getElementById("currentQuestion").textContent =
-        question.question_text;
-
-    document.getElementById("interviewerMessage").textContent =
-        result.interviewer_message || "Please answer the following question.";
-
+    const questionNumber = Number(result.answered_count || 0) + 1;
+    document.getElementById("questionProgress").textContent =
+        `Question ${questionNumber} of ${totalQuestions}`;
     document.getElementById("answerText").value = "";
     document.getElementById("answerMessage").textContent = "";
-
-    finalTranscript = "";
-
     document.getElementById("liveTranscript").textContent =
-        "Your spoken words will appear here...";
+        "Your spoken answer will appear here as you speak.";
+    finalTranscript = "";
+    autoSubmitTriggered = false;
 
-    document.getElementById("questionProgress").textContent =
-        `Question ${result.answered_count + 1} of ${totalQuestions}`;
+    // Type the interviewer introduction first, then the question.
+    const token = ++questionSequenceToken;
+    const interviewerMessage = result.interviewer_message || "Let's begin with the next question.";
+    const currentQuestionElement = document.getElementById("currentQuestion");
+    const interviewerElement = document.getElementById("interviewerMessage");
+    interviewerElement.textContent = "";
+    currentQuestionElement.textContent = "";
+    document.getElementById("speechStatus").textContent = "The interviewer is preparing the question...";
 
-    // Generate and play interviewer speech.
-    await speakCurrentQuestion();
+    await typeText(interviewerElement, interviewerMessage, 18, token);
+    if (token !== questionSequenceToken) return;
+    await typeText(currentQuestionElement, question.question_text, 20, token);
+    if (token !== questionSequenceToken) return;
+
+    // Audio is generated and played once, after the question has appeared.
+    await speakCurrentQuestion(token);
+    if (token !== questionSequenceToken) return;
+
+    // Start listening automatically after the interviewer has finished speaking.
+    document.getElementById("speechStatus").textContent = "Question finished. Starting microphone...";
+    await startMicrophone();
 }
 
+function typeText(element, text, delayMs = 20, token = questionSequenceToken) {
+    return new Promise(resolve => {
+        let index = 0;
+        element.textContent = "";
+        const step = () => {
+            if (token !== questionSequenceToken) return resolve();
+            if (index >= text.length) return resolve();
+            element.textContent += text.charAt(index++);
+            setTimeout(step, delayMs);
+        };
+        step();
+    });
+}
 
 // ==========================================
-// PIPER TEXT-TO-SPEECH
+// PIPER TEXT-TO-SPEECH (HIDDEN AUDIO PLAYER)
 // ==========================================
 
-async function speakCurrentQuestion() {
-    const button = document.getElementById("playQuestionButton");
+async function speakCurrentQuestion(token = questionSequenceToken) {
     const audio = document.getElementById("interviewerAudio");
-
-    const interviewerMessage =
-        document.getElementById("interviewerMessage").textContent;
-
-    const question =
-        document.getElementById("currentQuestion").textContent;
-
-    const text = `${interviewerMessage} ${question}`;
-
-    button.disabled = true;
+    const interviewerMessage = document.getElementById("interviewerMessage").textContent;
+    const question = document.getElementById("currentQuestion").textContent;
+    const text = `${interviewerMessage} ${question}`.trim();
 
     try {
+        document.getElementById("speechStatus").textContent = "AI interviewer is speaking...";
         const result = await apiRequest("/speech/generate", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                text: text
-            })
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text })
         });
+        if (token !== questionSequenceToken) return;
 
+        audio.pause();
+        audio.currentTime = 0;
         audio.src = `${API_URL}${result.audio_url}`;
+        audio.load();
+        questionAudio = audio;
 
-        await audio.play();
-
+        await new Promise((resolve, reject) => {
+            const cleanup = () => {
+                audio.removeEventListener("ended", onEnded);
+                audio.removeEventListener("error", onError);
+            };
+            const onEnded = () => { cleanup(); resolve(); };
+            const onError = () => { cleanup(); reject(new Error("The interviewer audio could not be played.")); };
+            audio.addEventListener("ended", onEnded, { once: true });
+            audio.addEventListener("error", onError, { once: true });
+            audio.play().catch(error => { cleanup(); reject(error); });
+        });
     } catch (error) {
         console.error("Piper TTS error:", error);
-        document.getElementById("answerMessage").textContent =
-            `Speech playback error: ${error.message}`;
-    } finally {
-        button.disabled = false;
+        document.getElementById("speechStatus").textContent =
+            "Audio playback was blocked or unavailable. Listening will start now.";
     }
 }
-
-document.getElementById("playQuestionButton").onclick = async () => {
-    await speakCurrentQuestion();
-};
 
 // ==========================================
 // MOONSHINE MICROPHONE
@@ -832,9 +855,14 @@ async function startMicrophone() {
 
             const samples = event.inputBuffer.getChannelData(0);
 
+            // Lightweight client-side VAD based on frame RMS energy.
+            let energy = 0;
+            for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
+            const rms = Math.sqrt(energy / samples.length);
+            updateVoiceActivity(rms);
+
             // Send Float32 PCM audio to Moonshine.
             const audioData = new Float32Array(samples);
-
             micSocket.send(audioData.buffer);
         };
 
@@ -847,6 +875,10 @@ async function startMicrophone() {
         document.getElementById("stopMicButton").disabled = false;
 
         status.textContent = "Microphone is listening...";
+        document.getElementById("voiceStageStatus").textContent = "Listening for your answer";
+        document.getElementById("listeningIndicator").classList.add("is-listening");
+        document.getElementById("listeningIndicator").lastChild.textContent = " Listening";
+        document.querySelector(".voice-meter").classList.add("active");
 
     } catch (error) {
         console.error("Microphone error:", error);
@@ -863,41 +895,82 @@ async function startMicrophone() {
 
 function handleSpeechMessage(event) {
     let data;
+    try { data = JSON.parse(event.data); } catch { return; }
 
-    try {
-        data = JSON.parse(event.data);
-    } catch {
-        return;
-    }
-
-    const liveTranscript =
-        document.getElementById("liveTranscript");
-
-    const answerText =
-        document.getElementById("answerText");
+    const liveTranscript = document.getElementById("liveTranscript");
+    const answerText = document.getElementById("answerText");
 
     if (data.type === "partial") {
-        liveTranscript.textContent =
-            `${finalTranscript} ${data.text}`.trim();
+        const partial = String(data.text || "").trim();
+        liveTranscript.textContent = [finalTranscript, partial].filter(Boolean).join(" ");
+        answerText.value = liveTranscript.textContent;
     }
 
     if (data.type === "final") {
-        if (data.text.trim()) {
-            finalTranscript +=
-                (finalTranscript ? " " : "") + data.text.trim();
-
-            answerText.value = finalTranscript;
+        const finalChunk = String(data.text || "").trim();
+        if (finalChunk) {
+            // Moonshine final segments are appended; previously recognized words remain visible.
+            if (!finalTranscript.endsWith(finalChunk)) {
+                finalTranscript = `${finalTranscript} ${finalChunk}`.trim();
+            }
         }
-
         liveTranscript.textContent = finalTranscript;
+        answerText.value = finalTranscript;
     }
 
     if (data.type === "error") {
         console.error("Moonshine error:", data.message);
-
-        document.getElementById("speechStatus").textContent =
-            data.message;
+        document.getElementById("speechStatus").textContent = `Speech recognition error: ${data.message}`;
     }
+}
+
+function updateVoiceActivity(rms) {
+    if (!microphoneRunning || autoSubmitTriggered) return;
+    const now = Date.now();
+    if (rms >= VAD_CONFIG.rmsThreshold) {
+        if (speechCandidateAt === null) speechCandidateAt = now;
+        if (!speechDetected && now - speechCandidateAt >= VAD_CONFIG.speechStartMs) {
+            speechDetected = true;
+            answerStartedAt = speechCandidateAt;
+            document.getElementById("speechStatus").textContent = "Listening — speech detected. Keep speaking...";
+        }
+        if (speechDetected) lastSpeechAt = now;
+    } else {
+        speechCandidateAt = null;
+    }
+
+    if (speechDetected && lastSpeechAt && now - lastSpeechAt >= VAD_CONFIG.silenceEndMs) {
+        const visibleTranscript = document.getElementById("answerText").value.trim();
+        const wordCount = visibleTranscript.split(/\s+/).filter(Boolean).length;
+        if (wordCount >= VAD_CONFIG.minimumWords) {
+            finishAnswerAutomatically("Answer detected. Submitting your response...");
+        } else {
+            // Do not submit a short/empty transcript because of a pause.
+            document.getElementById("speechStatus").textContent = "I heard you pause. Continue speaking when ready...";
+            lastSpeechAt = now;
+        }
+    }
+
+    if (answerStartedAt && now - answerStartedAt >= VAD_CONFIG.maxAnswerMs) {
+        const visibleTranscript = document.getElementById("answerText").value.trim();
+        const wordCount = visibleTranscript.split(/\s+/).filter(Boolean).length;
+        if (wordCount >= VAD_CONFIG.minimumWords) {
+            finishAnswerAutomatically("Maximum answer time reached. Submitting your response...");
+        } else {
+            document.getElementById("speechStatus").textContent = "Maximum answer time reached, but no complete transcript was detected. Please try again.";
+            answerStartedAt = 0;
+            speechDetected = false;
+        }
+    }
+}
+
+async function finishAnswerAutomatically(statusText) {
+    if (autoSubmitTriggered) return;
+    autoSubmitTriggered = true;
+    document.getElementById("speechStatus").textContent = statusText;
+    // Allow the final Moonshine segment to arrive before closing the stream.
+    await new Promise(resolve => setTimeout(resolve, VAD_CONFIG.transcriptSettleMs));
+    await submitCurrentAnswer(true);
 }
 
 // ==========================================
@@ -947,6 +1020,15 @@ async function stopMicrophone() {
     if (status) {
         status.textContent = "Microphone is stopped.";
     }
+    const indicator = document.getElementById("listeningIndicator");
+    if (indicator) {
+        indicator.classList.remove("is-listening");
+        indicator.lastChild.textContent = " Waiting";
+    }
+    const meter = document.querySelector(".voice-meter");
+    if (meter) meter.classList.remove("active");
+    const stageStatus = document.getElementById("voiceStageStatus");
+    if (stageStatus) stageStatus.textContent = "Waiting for the next question";
 }
 
 document.getElementById("startMicButton").onclick = startMicrophone;
@@ -957,53 +1039,43 @@ document.getElementById("stopMicButton").onclick = stopMicrophone;
 // SUBMIT INTERVIEW ANSWER
 // ==========================================
 
-document.getElementById("submitAnswerButton").onclick = async () => {
+async function submitCurrentAnswer(automatic = false) {
     const button = document.getElementById("submitAnswerButton");
     const message = document.getElementById("answerMessage");
-
-    const answerText =
-        document.getElementById("answerText").value.trim();
+    const answer = document.getElementById("answerText").value.trim();
 
     if (!currentInterviewId || !currentQuestionId) {
         message.textContent = "No active interview question.";
         return;
     }
-
-    if (!answerText) {
-        message.textContent = "Please provide an answer before submitting.";
+    if (!answer || answer.split(/\s+/).length < VAD_CONFIG.minimumWords) {
+        autoSubmitTriggered = false;
+        message.textContent = "A complete spoken answer has not been detected yet. Please continue speaking.";
         return;
     }
 
     button.disabled = true;
-    message.textContent = "Submitting your answer...";
-
+    message.textContent = automatic ? "Submitting your spoken answer..." : "Submitting your answer...";
     try {
         await stopMicrophone();
-
-        const result = await apiRequest(
-            `/interviews/${currentInterviewId}/answer`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    question_id: currentQuestionId,
-                    answer_text: answerText
-                })
-            }
-        );
-
+        const result = await apiRequest(`/interviews/${currentInterviewId}/answer`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question_id: currentQuestionId, answer_text: answer })
+        });
         message.textContent = "Answer submitted successfully.";
-
+        autoSubmitTriggered = false;
         await handleInterviewResult(result);
-
     } catch (error) {
         message.textContent = error.message;
+        document.getElementById("speechStatus").textContent = "Answer submission failed. Please retry or resume the interview.";
+        autoSubmitTriggered = false;
     } finally {
         button.disabled = false;
     }
-};
+}
+
+document.getElementById("submitAnswerButton").onclick = () => submitCurrentAnswer(false);
 
 // ==========================================
 // START ANOTHER INTERVIEW
@@ -1079,8 +1151,14 @@ document.getElementById("historyInterviewsContainer").addEventListener("click", 
             await openSavedReport(id);
         }
     } catch (error) {
-        alert(`Report operation failed: ${error.message}`);
-    } finally {
+        const errorMessage =
+            error?.response?.data?.detail ||
+            error?.detail ||
+            error?.message ||
+            (typeof error === "string" ? error : JSON.stringify(error));
+
+        alert(`Report operation failed: ${errorMessage}`);
+            } finally {
         button.disabled = false;
     }
 });
