@@ -1,0 +1,38 @@
+# Environment and secrets
+/backend/.env
+/backend/.env.*
+!/backend/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+/backend/venv/
+/backend/.venv/
+venv/
+.venv/
+
+# Local databases
+/backend/*.db
+/backend/*.db-*
+
+# Generated speech audio
+/audio/*.wav
+
+# Downloaded AI model weights and caches
+/backend/ai/moonshine/.locks/
+/backend/ai/moonshine/models--*/
+/backend/ai/**/*.ort
+/backend/ai/**/*.onnx
+/backend/ai/**/tokenizer.bin
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

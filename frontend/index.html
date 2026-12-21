@@ -1,0 +1,240 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Placement Simulator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Login -->
+    <section id="loginSection" class="auth-container">
+        <div class="auth-card">
+            <h1>Welcome Back</h1>
+            <p>Campus Placement Interview Simulator</p>
+
+            <form id="loginForm">
+                <input type="email" id="loginEmail"
+                       placeholder="Email address" required>
+                <input type="password" id="loginPassword"
+                       placeholder="Password" required>
+                <button type="submit">Login</button>
+            </form>
+
+            <p id="loginMessage"></p>
+            <p>
+                Don't have an account?
+                <a href="#" id="showRegister">Register</a>
+            </p>
+        </div>
+    </section>
+
+    <!-- Registration -->
+    <section id="registerSection" class="auth-container hidden">
+        <div class="auth-card">
+            <h1>Create Account</h1>
+
+            <form id="registerForm">
+                <input type="text" id="registerName"
+                       placeholder="Full name" required>
+                <input type="email" id="registerEmail"
+                       placeholder="Email address" required>
+                <input type="password" id="registerPassword"
+                       placeholder="Password (minimum 8 characters)"
+                       minlength="8" required>
+                <button type="submit">Register</button>
+            </form>
+
+            <p id="registerMessage"></p>
+            <p>
+                Already registered?
+                <a href="#" id="showLogin">Login</a>
+            </p>
+        </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboardSection" class="hidden">
+
+        <aside class="sidebar">
+            <h2>Placement AI</h2>
+
+            <nav>
+                <a href="#" class="active" data-page="overview">Dashboard</a>
+                <a href="#" data-page="interview">Start Interview</a>
+                <a href="#" data-page="history">Interview History</a>
+                <a href="#" data-page="profile">My Profile</a>
+            </nav>
+
+            <button id="logoutButton" class="logout-button">
+                Logout
+            </button>
+        </aside>
+
+        <main class="main-content">
+
+            <header>
+                <div>
+                    <h1 id="welcomeHeading">Dashboard</h1>
+                    <p>Prepare smarter. Perform better.</p>
+                </div>
+                <div class="user-avatar" id="userAvatar">S</div>
+            </header>
+
+            <!-- Overview -->
+            <div id="overviewPage" class="page">
+                <h2>Welcome, <span id="studentName">Student</span>!</h2>
+
+                <div class="stats-container">
+                    <div class="stat-card">
+                        <h3>Total Interviews</h3>
+                        <p id="totalInterviews">0</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h3>Completed Interviews</h3>
+                        <p id="completedInterviews">0</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h3>Average Score</h3>
+                        <p id="averageScore">--</p>
+                    </div>
+                </div>
+
+                <div class="welcome-card">
+                    <h2>Ready for your next interview?</h2>
+                    <p>
+                        Practice with an AI-powered interviewer
+                        based on your target job description.
+                    </p>
+                    <button id="startInterviewButton">
+                        Start Preparing
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interview Setup and Session -->
+            <div id="interviewPage" class="page hidden">
+                <h2>AI Interview Simulator</h2>
+
+                <div id="interviewSetup" class="welcome-card">
+                    <h3>Interview Setup</h3>
+
+                    <label for="jobRole">Target Job Role</label>
+                    <input
+                        type="text"
+                        id="jobRole"
+                        placeholder="Example: Python Developer"
+                        required
+                    >
+
+                    <label for="jobDescription">Job Description</label>
+                    <textarea
+                        id="jobDescription"
+                        rows="8"
+                        placeholder="Paste the complete job description here..."
+                        required
+                    ></textarea>
+
+                    <button id="processJDButton">
+                        Generate Interview
+                    </button>
+
+                    <p id="setupMessage"></p>
+                </div>
+
+                <div id="interviewSession" class="welcome-card hidden">
+
+                    <div class="interview-progress">
+                        <span id="questionProgress">Question 1 of 15</span>
+                        <span id="progressPercentage">0%</span>
+                    </div>
+
+                    <progress id="interviewProgress" value="0" max="100"></progress>
+
+                    <h3>AI Interviewer</h3>
+
+                    <div id="interviewerMessage" class="subtitle-box">
+                        Your interviewer will speak here.
+                    </div>
+
+                    <button id="playQuestionButton">
+                        Play Interviewer Message
+                    </button>
+
+                    <audio id="interviewerAudio" controls></audio>
+
+                    <div class="question-card">
+                        <p class="question-label">Current Question</p>
+                        <h3 id="currentQuestion">
+                            Your question will appear here.
+                        </h3>
+                    </div>
+
+                    <h3>Your Answer</h3>
+
+                    <div id="liveTranscript" class="subtitle-box">
+                        Your spoken words will appear here...
+                    </div>
+
+                    <p id="speechStatus">Microphone is stopped.</p>
+
+                    <div class="interview-controls">
+                        <button id="startMicButton">
+                            Start Microphone
+                        </button>
+
+                        <button id="stopMicButton" disabled>
+                            Stop Microphone
+                        </button>
+                    </div>
+
+                    <label for="answerText">Answer Transcript</label>
+                    <textarea
+                        id="answerText"
+                        rows="6"
+                        placeholder="Your live transcript will appear here. You can also edit it before submitting."
+                    ></textarea>
+
+                    <button id="submitAnswerButton">
+                        Submit Answer
+                    </button>
+
+                    <p id="answerMessage"></p>
+                </div>
+
+                <div id="interviewCompleted" class="welcome-card hidden">
+                    <h2>Interview Completed</h2>
+                    <p id="completionMessage">
+                        You have completed all 15 questions.
+                    </p>
+                    <button id="newInterviewButton">
+                        Start Another Interview
+                    </button>
+                </div>
+            </div>
+
+            <!-- History -->
+            <div id="historyPage" class="page hidden">
+                <h2>Interview History</h2>
+                <p>Your previous interviews will appear here.</p>
+            </div>
+
+            <!-- Profile -->
+            <div id="profilePage" class="page hidden">
+                <h2>My Profile</h2>
+                <div class="profile-card">
+                    <p><strong>Name:</strong> <span id="profileName"></span></p>
+                    <p><strong>Email:</strong> <span id="profileEmail"></span></p>
+                </div>
+            </div>
+
+        </main>
+    </section>
+
+    <script src="app.js"></script>
+</body>
+</html>
