@@ -1,4 +1,5 @@
 
+from random import choice
 from typing import TypedDict
 
 from typing_extensions import NotRequired
@@ -34,17 +35,26 @@ def generate_transition(
     The LLM must not generate or modify interview questions.
     """
 
-    fallback = (
-        "Let's begin the interview."
+    fallback = choice(
+        [
+            "Let's get started with your first question.",
+            "All right, let's begin.",
+            "Ready? Here's your first question.",
+        ]
         if action == "start"
-        else "Thank you for your answer. Let's continue."
+        else [
+            "Thanks for sharing that. Let's move on.",
+            "Got it. Here's the next question.",
+            "All right, let's take a look at the next one.",
+            "Thanks. Let's keep going with another question.",
+        ]
     )
 
     try:
         llm = ChatGroq(
             model=settings.GROQ_MODEL,
             api_key=settings.GROQ_API_KEY,
-            temperature=0
+            temperature=0.7
         )
 
         response = llm.invoke(
@@ -53,6 +63,7 @@ def generate_transition(
                     "system",
                     "You are a professional campus placement interviewer. "
                     "Generate one short, natural transition sentence. "
+                    "Vary the wording and keep it conversational. "
                     "Do not ask a question. Do not generate interview questions. "
                     "Do not evaluate or comment on the candidate's answer. "
                     "Return only the transition sentence."
