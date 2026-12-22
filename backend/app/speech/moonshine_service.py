@@ -12,12 +12,18 @@ from moonshine_voice import (
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
-MODEL_DIR = (
-    BACKEND_DIR
-    / "ai"
-    / "moonshine"
-    / "moonshine-medium-en"
-)
+MOONSHINE_DIR = BACKEND_DIR / "ai" / "moonshine"
+MODEL_DIR = MOONSHINE_DIR / "moonshine-medium-en"
+
+
+def find_model_dir() -> Path:
+    """Prefer the complete model downloaded by the Moonshine CLI."""
+    model_root = MOONSHINE_DIR / "download.moonshine.ai" / "model" / "medium-streaming-en"
+    cached_models = sorted(model_root.glob("quantized_*"), reverse=True)
+    for candidate in cached_models:
+        if (candidate / "tokenizer.bin").is_file():
+            return candidate
+    return MODEL_DIR
 
 
 class MoonshineListener(TranscriptEventListener):
@@ -70,13 +76,14 @@ class MoonshineService:
         if self.loaded:
             return
 
-        if not MODEL_DIR.exists():
+        model_dir = find_model_dir()
+        if not (model_dir / "tokenizer.bin").is_file():
             raise FileNotFoundError(
-                f"Moonshine model not found: {MODEL_DIR}"
+                f"Moonshine model is incomplete or missing: {model_dir}"
             )
 
         self.transcriber = Transcriber(
-            model_path=str(MODEL_DIR),
+            model_path=str(model_dir),
             model_arch=ModelArch.MEDIUM_STREAMING,
             options={
                 "vad_threshold": 0.75,
