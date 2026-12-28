@@ -1,5 +1,5 @@
 # AI-Powered Campus Placement Interview Simulator
-### JD-Adaptive Voice Interviewer | Master Project Documentation
+### JD-Adaptive Voice Interviewer | Project Documentation
 
 An AI-powered campus placement preparation platform that converts a target job description into a structured, non-coding mock interview. Candidates can answer by voice or text, receive rubric-based evaluation, and review a consolidated performance report.
 
