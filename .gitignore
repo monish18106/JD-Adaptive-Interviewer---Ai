@@ -18,6 +18,7 @@ venv/
 
 # Generated speech audio
 /audio/*.wav
+/audio/*.wav
 
 # Downloaded AI model weights and caches
 /backend/ai/moonshine/.locks/
