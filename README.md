@@ -3,7 +3,7 @@
 
 An AI-powered campus placement preparation platform that converts a target job description into a structured, non-coding mock interview. Candidates can answer by voice or text, receive rubric-based evaluation, and review a consolidated performance report.
 
-> **Documentation note:** This master README consolidates the project overview, architecture, API reference, and database documentation. It distinguishes the currently documented implementation from the proposed speech-model direction so that planned components are not mistaken for working code.
+> **Documentation note:** This master README consolidates the project overview, architecture, API reference, and database documentation. It distinguishes the currently documented implementation from the proposed speech-model direction so that planned components are not mistaken for working code..
 
 ---
 
